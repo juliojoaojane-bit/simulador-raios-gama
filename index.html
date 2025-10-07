@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Simulador Didático: Atenuação de Raios Gama</title>
+
+<!-- Chart.js -->
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+  :root{
+    --bg:#fffdf6;
+    --card:#ffffff;
+    --accent:#2b8cff;
+    --accent-2:#ff6f61;
+    --text:#1f2933;
+    --muted:#53636e;
+  }
+  body{
+    margin:0;
+    padding:20px;
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    background: linear-gradient(180deg,var(--bg),#eef9ff);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+  }
+  header{
+    text-align:center;
+    margin-bottom:16px;
+  }
+  h1{ margin:6px 0; color:var(--accent-2); }
+  h2{ color:var(--accent); margin:18px 0 6px; }
+  p.lead{ margin-top:0; color:var(--muted); font-size:1rem; }
+
+  .layout{
+    display:grid;
+    grid-template-columns: 1fr 420px;
+    gap:18px;
+    align-items:start;
+  }
+  /* Left column: main simulator */
+  .main-card{
+    background:var(--card);
+    border-radius:12px;
+    padding:14px;
+    box-shadow: 0 6px 18px rgba(20,25,30,0.06);
+  }
+  /* Right column: info and exercises */
+  .side-card{
+    background:var(--card);
+    border-radius:12px;
+    padding:14px;
+    box-shadow: 0 6px 18px rgba(20,25,30,0.06);
+    max-height:75vh;
+    overflow:auto;
+  }
+
+  .controls{
+    display:flex;
+    gap:12px;
+    align-items:center;
+    flex-wrap:wrap;
+    margin-bottom:12px;
+  }
+  label{ font-weight:600; color:var(--muted); font-size:0.95rem; }
+  select, input[type="range"], input[type="number"]{
+    padding:8px 10px;
+    border-radius:8px;
+    border:1px solid #dfe7ee;
+    font-size:0.95rem;
+    background:white;
+  }
+  .small{ font-size:0.9rem; color:var(--muted); }
+
+  canvas{ display:block; margin:8px auto; background:#ffffff; border-radius:8px; }
+
+  .equation{
+    margin-top:10px;
+    padding:10px;
+    border-radius:8px;
+    background:linear-gradient(90deg,#fff,#f8fcff);
+    border:1px solid #edf6ff;
+    text-align:center;
+    font-weight:700;
+    color:#0b6b35;
+  }
+
+  table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:10px;
+    font-size:0.95rem;
+  }
+  th, td{
+    border:1px solid #eef6fb;
+    padding:8px 6px;
+    text-align:center;
+  }
+  th{ background: #f0f9ff; color:var(--accent); font-weight:700; }
+  td{ background: #fcfeff; color:var(--text); }
+
+  .actions{ display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+  button{
+    background:var(--accent);
+    color:white;
+    border:none;
+    padding:8px 12px;
+    border-radius:8px;
+    cursor:pointer;
+    font-weight:700;
+  }
+  button.secondary{ background:#6c757d; }
+  button.ghost{ background:transparent; color:var(--accent); border:1px solid #d7e7ff; }
+
+  /* explanatory text */
+  .explain{ font-size:0.95rem; color:var(--muted); line-height:1.45; }
+  .tip{ background:#fff8e6; padding:10px; border-radius:8px; border:1px solid #fff0cc; margin-top:10px; }
+
+  /* responsive */
+  @media(max-width:1000px){
+    .layout{ grid-template-columns: 1fr; }
+    .side-card{ max-height:none; }
+  }
+
+  /* little badges */
+  .badge{
+    display:inline-block;
+    padding:6px 8px;
+    border-radius:999px;
+    background:#e6f3ff;
+    color:var(--accent);
+    font-weight:700;
+    font-size:0.85rem;
+    margin-left:6px;
+  }
+</style>
+
+</head>
+<body>
+
+<header>
+  <h1>Simulador Didático — Atenuação de Raios Gama</h1>
+  <p class="lead">Simule facilmente como um feixe de raios gama é reduzido ao atravessar materiais. Interface interativa → gráfico, tabela, explicações e exercícios.</p>
+</header>
+
+<div class="layout">
+  <!-- MAIN -->
+  <div class="main-card">
+    <h2>Simulador</h2>
+
+```
+<div class="controls" aria-hidden="false">
+  <div>
+    <label for="material">Material</label><br>
+    <select id="material" title="Escolha o material (μ)">
+      <option value="0.07" data-name="Água">Água — μ = 0.07 1/mm</option>
+      <option value="0.08" data-name="Alumínio">Alumínio — μ = 0.08 1/mm</option>
+      <option value="0.12" data-name="Cobre">Cobre — μ = 0.12 1/mm</option>
+      <option value="0.15" data-name="Ferro">Ferro — μ = 0.15 1/mm</option>
+      <option value="0.25" data-name="Concreto">Concreto — μ = 0.25 1/mm</option>
+      <option value="0.35" data-name="Aço Inox">Aço Inox — μ = 0.35 1/mm</option>
+      <option value="0.45" data-name="Chumbo">Chumbo — μ = 0.45 1/mm</option>
+    </select>
+  </div>
+
+  <div>
+    <label for="espessura">Espessura (mm)</label><br>
+    <input id="espessura" type="range" min="0" max="50" step="0.1" value="0" style="width:240px" />
+    <div class="small">Valor atual: <span id="espVal">0.0</span> mm</div>
+  </div>
+
+  <div>
+    <label for="I0">Contagem I₀</label><br>
+    <input id="I0" type="number" min="10" step="10" value="1000" style="width:110px" />
+    <div class="small">Contagem sem material</div>
+  </div>
+
+  <div style="min-width:120px">
+    <label for="reson">Resolução (ruído)</label><br>
+    <select id="ruido">
+      <option value="low">Baixo (±5)</option>
+      <option value="med" selected>Médio (±10)</option>
+      <option value="high">Alto (±30)</option>
+    </select>
+  </div>
+</div>
+
+<canvas id="grafico" width="820" height="360" aria-label="Gráfico de atenuação"></canvas>
+
+<div class="equation" role="note">
+  <div style="font-size:15px">Lei da Atenuação — <span style="color:#0b6b35">I = I<sub>0</sub> · e<sup>-μ·x</sup></span></div>
+  <div style="font-size:12px;color:var(--muted)">I: intensidade (contagem) — I₀: contagem sem material — μ: coeficiente de atenuação — x: espessura</div>
+</div>
+
+<div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap;">
+  <button id="btnAtualizar">Atualizar Simulação</button>
+  <button id="btnAnimar" class="secondary">Play: animar espessura</button>
+  <button id="btnSalvar" class="ghost">Salvar tabela (CSV)</button>
+  <button id="btnReset" class="ghost">Redefinir</button>
+</div>
+
+<h2 style="margin-top:18px">Tabela de resultados</h2>
+<div class="small explain">Tabela com <strong>espessuras</strong> e as contagens teórica e simulada. Use para relatório ou análise rápida.</div>
+
+<div style="overflow:auto; max-height:240px; margin-top:8px">
+  <table id="tabela" aria-label="Tabela de resultados">
+    <thead>
+      <tr><th>Espessura (mm)</th><th>Contagem Teórica</th><th>Contagem Simulada</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+```
+
+  </div>
+
+  <!-- SIDE -->
+
+  <aside class="side-card">
+    <h2>Explicação (didática)</h2>
+    <p class="explain">
+      Raios gama são fótons de alta energia. Quando passam por um material, alguns são absorvidos ou desviados — por isso a intensidade que chega ao detector diminui. A relação é exponencial e depende de três coisas:
+    </p>
+    <ul class="explain">
+      <li><strong>I₀</strong>: intensidade inicial (sem material).</li>
+      <li><strong>μ</strong> (mi): coeficiente de atenuação — maior μ significa que o material é mais eficaz em bloquear raios gama.</li>
+      <li><strong>x</strong>: espessura do material (mm). Quanto maior x, menor I.</li>
+    </ul>
+
+```
+<div class="tip">
+  <strong>Dica prática:</strong> materiais densos como chumbo têm μ alto → poucas milímetros já reduzem muito a intensidade. Materiais leves (água, plástico) têm μ baixo.
+</div>
+
+<h2>Como interpretar o gráfico</h2>
+<p class="explain">
+  O gráfico mostra duas curvas:
+  <ul>
+    <li><strong>Contagem Teórica</strong>: valor calculado pela lei exponencial (linha suave)</li>
+    <li><strong>Contagem Simulada</strong>: mesma curva com 'ruído' estatístico (imita medições reais)</li>
+  </ul>
+  Ao aumentar a espessura (x) observe a queda rápida ou lenta dependendo do material.
+</p>
+
+<h2>Passo a passo rápido</h2>
+<ol class="explain">
+  <li>Escolha o material no menu — isso altera μ.</li>
+  <li>Defina I₀ (contagem sem material) se quiser outro valor.</li>
+  <li>Use o slider para ajustar a espessura (0 → 50 mm) e observe o ponto atual no gráfico.</li>
+  <li>Clique em "Atualizar Simulação" para regenerar o ruído (valores simulados mudam levemente).</li>
+  <li>Use "Play" para animar a espessura automaticamente.</li>
+  <li>Clique em "Salvar tabela (CSV)" para baixar os dados e usar no seu relatório.</li>
+</ol>
+
+<h2>Exercícios sugeridos</h2>
+<ol class="explain">
+  <li>Escolha dois materiais (ex.: Alumínio e Chumbo). Compare as curvas e explique em 3 linhas por que elas diferem.</li>
+  <li>Com I₀=1000, determine a espessura x onde a intensidade cai para metade (I=I₀/2). Use a fórmula e confirme no simulador.</li>
+  <li>Salve a tabela e calcule experimentalmente μ ajustando ln(I) vs x (regressão linear) — faça o gráfico em uma folha de cálculo.</li>
+  <li>Explique o papel do ruído nas medições: repita a simulação 5 vezes e discuta as variações.</li>
+</ol>
+
+<h2>Glossário rápido</h2>
+<ul class="explain">
+  <li><strong>Fóton:</strong> partícula de luz (aqui: raios gama).</li>
+  <li><strong>Atividade/Contagem:</strong> número de fótons detectados por unidade de tempo (unidade arbitrária neste simulador).</li>
+  <li><strong>Atuação experimental:</strong> em laboratório real, medidas exigem blindagem, dosímetros e procedimentos de segurança.</li>
+</ul>
+
+<h2>Limitações do simulador</h2>
+<p class="explain">
+  Este simulador é didático e simplificado. Não faz simulação detalhada de física de interação (não é Monte Carlo real). Ele usa a lei exponencial e adiciona ruído para imitar contagens experimentais.
+</p>
+
+<div style="margin-top:12px">
+  <button id="btnEx1" class="ghost">Exercício 2 (calcular x½)</button>
+  <button id="btnHelp" class="ghost">Mostrar passo a passo</button>
+</div>
+
+<footer style="margin-top:14px;color:var(--muted);font-size:0.9rem">
+  Desenvolvido para ensino — linguagem didática. Use com responsabilidade.
+</footer>
+```
+
+  </aside>
+</div>
+
+<script>
+/* ----------------------------
+   FUNÇÕES PRINCIPAIS DO SIMULADOR
+   ---------------------------- */
+
+const espessuraSlider = document.getElementById('espessura');
+const espVal = document.getElementById('espVal');
+const materialSelect = document.getElementById('material');
+const I0input = document.getElementById('I0');
+const ruidoSelect = document.getElementById('ruido');
+const tabelaBody = document.querySelector('#tabela tbody');
+const btnAtualizar = document.getElementById('btnAtualizar');
+const btnAnimar = document.getElementById('btnAnimar');
+const btnSalvar = document.getElementById('btnSalvar');
+const btnReset = document.getElementById('btnReset');
+const btnEx1 = document.getElementById('btnEx1');
+const btnHelp = document.getElementById('btnHelp');
+
+let animando = false;
+let animFrame = null;
+
+// discretização da tabela (pontos que aparecerão)
+const pontosTabela = Array.from({length:21}, (_,i) => i * 2.5); // 0,2.5,5,...,50 mm
+
+// gera vetores de espessura (para desenho suave)
+const passo = 0.5;
+const espessuras = Array.from({length: Math.round(50/passo) + 1}, (_,i) => +(i*passo).toFixed(2));
+
+// cores para cada material (para gráfico)
+const cores = {
+  '0.07':'#1e90ff',
+  '0.08':'#32cd32',
+  '0.12':'#20b2aa',
+  '0.15':'#ff8c00',
+  '0.25':'#8a2be2',
+  '0.35':'#ff1493',
+  '0.45':'#b22222'
+};
+
+// função que determina amplitude do ruído
+function ruidoAmplitude(key){
+  if(key === 'low') return 5;
+  if(key === 'med') return 10;
+  return 30;
+}
+
+/* calcular contagens teóricas e simuladas */
+function gerarContagem(mu, I0, ruidoKey){
+  const amp = ruidoAmplitude(ruidoKey);
+  const contTeorica = espessuras.map(x => I0 * Math.exp(-mu*x));
+  const contSimulada = contTeorica.map(v => {
+    // ruído aproximado: variável uniforme/simples + limite para não ficar negativa
+    const delta = (Math.random()*2 -1) * amp;
+    return Math.max(0, Math.round(v + delta));
+  });
+  // tabela com pontos mais esparsos (pontosTabela)
+  const tabelaTeorica = pontosTabela.map(x => I0 * Math.exp(-mu*x));
+  const tabelaSimulada = tabelaTeorica.map(v=>{
+    const delta = (Math.random()*2 -1) * amp;
+    return Math.max(0, Math.round(v + delta));
+  });
+  return { contTeorica, contSimulada, tabelaTeorica, tabelaSimulada };
+}
+
+/* --- Chart.js setup --- */
+const ctx = document.getElementById('grafico').getContext('2d');
+let mu = parseFloat(materialSelect.value);
+let I0 = parseFloat(I0input.value);
+let ruido = ruidoSelect.value;
+
+let dados = gerarContagem(mu, I0, ruido);
+
+const chart = new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: espessuras,
+    datasets: [
+      {
+        label: 'Contagem Simulada',
+        data: dados.contSimulada,
+        borderColor: 'rgba(255,140,0,0.95)',
+        backgroundColor: 'rgba(255,140,0,0.15)',
+        fill: true,
+        tension: 0.35,
+        pointRadius: 0
+      },
+      {
+        label: 'Contagem Teórica',
+        data: dados.contTeorica,
+        borderColor: cores[materialSelect.value],
+        backgroundColor: 'rgba(0,0,0,0)',
+        fill: false,
+        tension: 0.35,
+        pointRadius: 0
+      },
+      {
+        // Ponto atual (scatter)
+        label: 'Ponto Atual',
+        data: [{x:0, y: dados.contTeorica[0]}],
+        type: 'scatter',
+        pointBackgroundColor: '#006400',
+        pointBorderColor: '#003300',
+        pointRadius: 7,
+        showLine: false
+      }
+    ]
+  },
+  options: {
+    responsive: false,
+    plugins: {
+      legend: { position: 'top' },
+      tooltip: {
+        callbacks: {
+          label: function(context){
+            const val = context.parsed.y;
+            return ` I = ${Number(val).toFixed(1)}`;
+          }
+        }
+      }
+    },
+    scales: {
+      x: {
+        title: { display:true, text:'Espessura (mm)' },
+        ticks: { callback: function(v){ return this.getLabelForValue(v); } }
+      },
+      y: {
+        title: { display:true, text:'Contagem (I)' },
+        min: 0
+      }
+    },
+    interaction: { mode:'nearest', intersect:false },
+    animation: { duration: 700, easing: 'easeOutQuart' }
+  }
+});
+
+
+/* Atualiza tabela (usada tanto ao iniciar quanto ao atualizar simulação) */
+function atualizarTabela(tTeo, tSim){
+  tabelaBody.innerHTML = '';
+  for(let i=0;i<pontosTabela.length;i++){
+    const x = pontosTabela[i];
+    const row = tabelaBody.insertRow();
+    row.insertCell(0).innerText = x.toFixed(1);
+    row.insertCell(1).innerText = tTeo[i].toFixed(1);
+    row.insertCell(2).innerText = tSim[i];
+  }
+}
+
+/* Atualiza gráfico e tabela com valores atuais */
+function atualizarTudo(){
+  mu = parseFloat(materialSelect.value);
+  I0 = parseFloat(I0input.value);
+  ruido = ruidoSelect.value;
+  dados = gerarContagem(mu, I0, ruido);
+  chart.data.datasets[0].data = dados.contSimulada;
+  chart.data.datasets[1].data = dados.contTeorica;
+  chart.data.datasets[1].borderColor = cores[materialSelect.value] || '#333';
+  // atualiza ponto atual (na espessura do slider)
+  const espAtual = parseFloat(espessuraSlider.value);
+  const idx = Math.round(espAtual / passo);
+  const yPonto = dados.contTeorica[idx];
+  chart.data.datasets[2].data = [{x:espAtual, y:yPonto}];
+  chart.update();
+  atualizarTabela(dados.tabelaTeorica, dados.tabelaSimulada);
+}
+
+/* Inicialização */
+espVal.innerText = parseFloat(espessuraSlider.value).toFixed(1);
+atualizarTudo();
+
+/* EVENTOS */
+espessuraSlider.addEventListener('input', ()=>{
+  const val = parseFloat(espessuraSlider.value);
+  espVal.innerText = val.toFixed(1);
+  // mover o ponto atual e atualizar tooltip
+  const idx = Math.round(val / passo);
+  const yPonto = dados.contTeorica[idx];
+  chart.data.datasets[2].data = [{x: val, y: yPonto}];
+  chart.update('none'); // sem animação pesada
+});
+
+btnAtualizar.addEventListener('click', ()=>{
+  atualizarTudo();
+});
+
+btnReset.addEventListener('click', ()=>{
+  materialSelect.value = '0.07';
+  espessuraSlider.value = 0;
+  espVal.innerText = '0.0';
+  I0input.value = 1000;
+  ruidoSelect.value = 'med';
+  atualizarTudo();
+});
+
+/* ANIMAÇÃO DO SLIDER (play/pause) */
+btnAnimar.addEventListener('click', ()=>{
+  if(animando){
+    animando = false;
+    btnAnimar.textContent = 'Play: animar espessura';
+    if(animFrame) cancelAnimationFrame(animFrame);
+    return;
+  }
+  animando = true;
+  btnAnimar.textContent = 'Pause';
+  let direction = 1;
+  function passoAnim(){
+    let val = parseFloat(espessuraSlider.value);
+    val += direction * 0.5;
+    if(val >= 50){ val = 50; direction = -1; }
+    if(val <= 0){ val = 0; direction = 1; }
+    espessuraSlider.value = val.toFixed(1);
+    espVal.innerText = val.toFixed(1);
+    const idx = Math.round(val / passo);
+    const yPonto = dados.contTeorica[idx];
+    chart.data.datasets[2].data = [{x: val, y: yPonto}];
+    chart.update('none');
+    animFrame = requestAnimationFrame(passoAnim);
+  }
+  passoAnim();
+});
+
+/* SALVAR CSV */
+btnSalvar.addEventListener('click', ()=>{
+  // montar CSV com pontosTabela
+  const headers = ['Espessura_mm','Contagem_Teorica','Contagem_Simulada'];
+  const rows = [headers.join(',')];
+  for(let i=0;i<pontosTabela.length;i++){
+    const x = pontosTabela[i];
+    const t = dados.tabelaTeorica[i].toFixed(3);
+    const s = dados.tabelaSimulada[i];
+    rows.push([x.toFixed(3), t, s].join(','));
+  }
+  const csv = rows.join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const matName = materialSelect.options[materialSelect.selectedIndex].text.replace(/ /g,'_');
+  a.download = `simulacao_atenuacao_${matName}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+/* EXERCÍCIO: calcular x onde I = I0/2 (meia-vida de atenuação) */
+btnEx1.addEventListener('click', ()=>{
+  mu = parseFloat(materialSelect.value);
+  I0 = parseFloat(I0input.value);
+  const x_half = Math.log(2) / mu; // I = I0 e^{-mu x} → I/I0 = 1/2 ⇒ e^{-mu x} = 1/2
+  alert(`Para o material selecionado (μ=${mu.toFixed(3)} 1/mm), a espessura x onde I = I₀/2 é:\n\nx = ln(2)/μ = ${x_half.toFixed(3)} mm\n\n(Use o slider para ver este ponto aproximado no gráfico.)`);
+});
+
+/* Mostrar passo a passo (ajuda) */
+btnHelp.addEventListener('click', ()=>{
+  const texto = `Passo a passo (rápido):
+1) Selecione o material: isso define μ (coef. de atenuação).
+2) Ajuste I₀ (contagem sem material). Geralmente 1000 é um bom valor para visualizar.
+3) Arraste o slider para alterar a espessura x e observe o ponto no gráfico.
+4) Clique em "Atualizar Simulação" para gerar nova amostra com ruído estatístico — isso imita várias medições.
+5) Para relatório: clique em "Salvar tabela (CSV)" e abra em Excel/LibreOffice/Google Sheets.`;
+  alert(texto);
+});
+
+/* atualizar automaticamente quando mudar parâmetros importantes */
+materialSelect.addEventListener('change', atualizarTudo);
+I0input.addEventListener('change', atualizarTudo);
+ruidoSelect.addEventListener('change', atualizarTudo);
+
+/* acessibilidade: atualizar ponto ao carregar para garantir visibilidade */
+window.addEventListener('load', ()=>{
+  const val = parseFloat(espessuraSlider.value);
+  espVal.innerText = val.toFixed(1);
+});
+
+/* fim do script */
+</script>
+
+</body>
+</html>
